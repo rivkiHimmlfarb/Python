@@ -1,0 +1,82 @@
+import os
+
+path  = r"C:\Users\User\Documents\תכנות\Python\תרגיל ניהול קבצים בפייתון"
+
+def newDir():
+    name = input("insert name to your directory: ")
+    newPath = os.path.join(path, name)
+    os.mkdir(newPath)
+    print("directory created")
+def deleteDir():
+    name = input("insert name to the directory you want to delete: ")
+    newPath = os.path.join(path, name)
+    if os.path.exists(newPath):
+      os.rmdir(newPath)
+      print("directory deleted")
+    else:
+      print("directory does not exist")
+
+
+def newFile():
+    name = input("insert name to your file: ")
+    newPath = os.path.join(path, name)
+    open(newPath,'w').close()
+    print("file created")
+def writeFile():
+    name = input("insert name to the directory you want to write: ")
+    newPath = os.path.join(path, name)
+    if os.path.exists(newPath):
+        text_to_write = input("הקש את התוכן שתרצי לכתוב לקובץ: ")
+        open(newPath,'a')
+        with open(newPath,'a',encoding = 'utf-8') as file:
+            file.write(text_to_write)
+        print("file written")
+    else:
+        print("file does not exist")
+def deleteFile():
+    name = input("insert name to the directory you want to delete: ")
+    newPath = os.path.join(path, name)
+    if os.path.exists(newPath):
+        os.remove(newPath)
+        print("file deleted")
+    else:
+        print("file does not exist")
+def seeAllFiles():
+    list = os.listdir(path)
+    print(list)
+def fullPath():
+    print (os.getcwd())
+
+exit = 1
+
+while (exit != 0):
+    print("hello to our interface")
+    print("to create new directory press 1")
+    print("to delete directory press 2")
+    print("to create new file press 3")
+    print("to write to file press 4")
+    print("to delete file press 5")
+    print("to see all the files and directories press 6")
+    print("to show full path press 7")
+    print("to exit press 0")
+
+    select = input("press the operation you want to do ")
+
+    match select:
+        case '1':
+            newDir()
+        case '2':
+            deleteDir()
+        case '3':
+            newFile()
+        case '4':
+            writeFile()
+        case '5':
+            deleteFile()
+        case '6':
+            seeAllFiles()
+        case '7':
+            fullPath()
+        case '0':
+            exit = 0
+
