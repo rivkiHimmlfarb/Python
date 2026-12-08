@@ -1,0 +1,127 @@
+import os
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
+
+
+def get_key(password, salt):
+    kdf = Scrypt(
+        salt=salt,
+        length=32,
+        n=2 ** 14,
+        r=8,
+        p=1
+    )
+    return kdf.derive(password.encode("utf-8"))
+
+
+def encrypt_file(path, password):
+    if not os.path.isfile(path):
+        print("קובץ המקור לא נמצא")
+        return
+    salt = os.urandom(16)  #יצירת מלח אקראי
+    key = get_key(password, salt) #יצירת מפתח עי הפונקציה
+    nonce = os.urandom(12) #יצירת נונס אקראי להצפנת הקובץ
+
+    aes = AESGCM(key)  # יצירת אובייקט שעליו אפשר להפעיל את פונקציות ההצפנה והפענוח
+
+    with open(path, "rb") as f:  #קריאת הקובץ לתוך דאטה
+        data = f.read()
+
+    encrypted = aes.encrypt(nonce, data, None) #הקובץ המוצפן בתוך encryped
+
+    with open(path + ".enc", "wb") as f:  #כתיבת הקובץ המוצפן לתוך קובץ חדש
+        f.write(salt)  # כתיבת המלח
+        f.write(nonce) #כתיבת הנונס
+        f.write(encrypted) #כתיבת הקובץ המוצפן לתוך הקובץ
+
+
+#פענוח
+def decrypt_file(path, password):
+    if not os.path.isfile(path+".enc"):
+        print("קובץ המקור לא נמצא")
+        return
+    if os.path.getsize(path + ".enc") < 44:
+        print("הקובץ פגום או קצר מדי")
+        return
+    with open(path  + ".enc", "rb") as f:  #קריאת המלח, הנונס והתוכן המוצפן
+        salt = f.read(16)
+        nonce = f.read(12)
+        encrypted = f.read()
+
+    key = get_key(password, salt) #שחזור המפתח
+    aes = AESGCM(key)  #יצירת אובייקט
+    try:
+      data = aes.decrypt(nonce, encrypted, None)  #פענוח לתוך דאטה
+    except InvalidTag:
+        print("הסיסמה שגויה או שהקובץ שונה")
+        return
+    with open(path+".dec", "wb") as f:  #כתיבת הקובץ המפוענח
+        f.write(data)
+
+
+
+
+#בדיקות
+
+def demo():
+    path = "demo_file.txt"
+    password = "123456"
+
+    # יצירת קובץ לדוגמה
+    with open(path, "wb") as f:
+        f.write("זהו קובץ סודי לבדיקה".encode("utf-8"))
+
+    # ניקוי תוצאות מהרצה קודמת
+    for name in [path + ".enc", path + ".dec",
+                 path + "_tampered.enc", path + "_tampered.dec"]:
+        if os.path.exists(name):
+            os.remove(name)
+
+    # שלב 1: נעילה
+    print("\n--- שלב 1: נעילת הקובץ ---")
+    encrypt_file(path, password)
+
+    if not os.path.exists(path + ".enc"):
+        print("ההצפנה נכשלה")
+        return
+
+    print("הקובץ הוצפן בהצלחה")
+
+    # שלב 2: פתיחה תקינה
+    print("\n--- שלב 2: פתיחה תקינה ---")
+    decrypt_file(path, password)
+
+    if os.path.exists(path + ".dec"):
+        with open(path, "rb") as f:
+            original = f.read()
+
+        with open(path + ".dec", "rb") as f:
+            decoded = f.read()
+
+        print("הקובץ פוענח בהצלחה")
+        print("האם התוכן זהה למקור?", original == decoded)
+
+    # שלב 3: ניסיון חבלה
+    print("\n--- שלב 3: ניסיון חבלה בקובץ ---")
+
+    with open(path + ".enc", "rb") as f:
+        damaged = bytearray(f.read())
+
+    damaged[-1] ^= 1  # שינוי ביט אחד בקובץ המוצפן
+
+    tampered_path = path + "_tampered"
+
+    with open(tampered_path + ".enc", "wb") as f:
+        f.write(damaged)
+
+    decrypt_file(tampered_path, password)
+
+    if not os.path.exists(tampered_path + ".dec"):
+        print("החבלה זוהתה! הקובץ לא פוענח")
+
+
+if __name__ == "__main__":
+    demo()
+
+
